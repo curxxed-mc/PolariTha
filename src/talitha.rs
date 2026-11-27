@@ -43,6 +43,8 @@ const W_LED: u8 = 0x04;
 const W_CUSTOM: u8 = 0x06;
 const W_PALETTE: u8 = 0x0A;
 const W_RESET: u8 = 0x11;
+/// Real-time frame (vendor music/screen sync): 126 LEDs x 3 bytes, interleaved.
+const W_REALTIME: u8 = 0x08;
 const W_PSD: u8 = 0x02;
 const W_READ: u8 = 0x80;
 const REPORT_ID: u8 = 0x13;
@@ -266,6 +268,16 @@ pub fn build_palette_table(palettes: &[[[u8; 3]; 7]]) -> Vec<u8> {
     t
 }
 
+pub fn build_frame(colors: &[[u8; 3]; MATRIX_LEN]) -> Vec<u8> {
+    let mut f = vec![0u8; 3 * MATRIX_LEN];
+    for (led, c) in colors.iter().enumerate() {
+        for comp in 0..3 {
+            f[3 * led + RGB_ORDER[comp]] = c[comp];
+        }
+    }
+    f
+}
+
 pub fn build_custom_planes(colors: &BTreeMap<usize, [u8; 3]>) -> Vec<u8> {
     let mut p = vec![0u8; 3 * MATRIX_LEN];
     for (&led, c) in colors {
@@ -353,6 +365,22 @@ pub struct Device {
     pub verbose: bool,
     /// Packets of the last config read that were filled from the cache.
     pub filled: std::cell::Cell<usize>,
+    /// Shared lock file: held for the lifetime of a configuring `Device`,
+    /// and only per frame by the live-lighting stream (see `stream_frame`).
+    lock: std::fs::File,
+}
+
+/// Interleaving live frames with a configuration exchange confuses the
+/// keyboard (replies go missing and it can drop off USB), so both sides take
+/// this lock.
+fn open_lock() -> io::Result<std::fs::File> {
+    let dir = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join("polaritha-talitha.lock"))
+}
+
+fn flock(f: &std::fs::File, op: libc::c_int) -> bool {
+    use std::os::fd::AsRawFd;
+    unsafe { libc::flock(f.as_raw_fd(), op) == 0 }
 }
 
 const CONFIG_CACHE: &str = "talitha_config_cache.json";
@@ -373,7 +401,15 @@ impl Device {
         let (info, link) = find_device().ok_or_else(|| {
             io::Error::new(io::ErrorKind::NotFound, "AQIRYS Talitha not found (no USB cable, receiver or Bluetooth connection)")
         })?;
-        Ok(Self { dev: Hidraw::open(&info.node)?, link, verbose: false, filled: std::cell::Cell::new(0) })
+        let lock = open_lock()?;
+        flock(&lock, libc::LOCK_EX);
+        Ok(Self { dev: Hidraw::open(&info.node)?, link, verbose: false, filled: std::cell::Cell::new(0), lock })
+    }
+    /// Opens the keyboard through its USB cable for live lighting, without
+    /// holding the configuration lock.
+    pub fn open_wired() -> io::Result<Self> {
+        let info = find_wired().ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "USB cable not connected"))?;
+        Ok(Self { dev: Hidraw::open(&info.node)?, link: Link::Wired, verbose: false, filled: std::cell::Cell::new(0), lock: open_lock()? })
     }
 
     // ---- wired (CDevG5KB): 520-byte feature reports ----
@@ -667,6 +703,23 @@ impl Device {
             Link::Wired => self.wired_write(W_MATRIX, layer, m, pr),
             _ => self.set(CMD_MATRIX, m, layer, pr),
         }
+    }
+    /// Shows one real-time frame (vendor music/screen sync, wired cmd 8).
+    /// `colors[led]` is RGB; the frame is not saved on the keyboard. Returns
+    /// false, without sending, while another process is configuring it.
+    pub fn stream_frame(&self, colors: &[[u8; 3]; MATRIX_LEN]) -> io::Result<bool> {
+        if self.link != Link::Wired {
+            return Err(err("real-time lighting needs the USB cable"));
+        }
+        if !flock(&self.lock, libc::LOCK_EX | libc::LOCK_NB) {
+            return Ok(false);
+        }
+        let data = build_frame(colors);
+        let mut buf = Self::wired_header(W_REALTIME, 0, 1, 0, data.len());
+        buf[8..8 + data.len()].copy_from_slice(&data);
+        let r = self.wired_set(&buf);
+        flock(&self.lock, libc::LOCK_UN);
+        r.map(|()| true)
     }
     /// Vendor "Reset using cmd": wired 0x11 with one byte, wireless a bare
     /// 0x06 request; no reply either way.

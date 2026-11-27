@@ -2,6 +2,7 @@ mod config;
 mod gui;
 mod hidraw;
 mod keycodes;
+mod live;
 mod polaris;
 mod talitha;
 
@@ -20,6 +21,8 @@ usage: polaritha [-v] [command]
   kb-effect N [--brightness 0-4] [--speed 1-4] [--rainbow | --color RRGGBB]
                        set keyboard effect N (1-19, see kb-effects)
   kb-effects           list keyboard effects
+  kb-live [scene.json] stream a live lighting scene over the USB cable
+                       (default scene: ~/.config/polaritha/live.json)
 
   -v                   log raw HID traffic
 ";
@@ -91,6 +94,11 @@ fn cli(args: &[String], verbose: bool) -> Result<(), String> {
             let mut d = polaris::Device::open().map_err(e)?;
             d.verbose = verbose;
             d.switch_profile(n - 1).map_err(e)?;
+        }
+        "kb-live" => {
+            let scene = live::load_scene(args.get(1).map(std::path::Path::new))?;
+            let stop = std::sync::atomic::AtomicBool::new(false);
+            live::run(scene, &stop, verbose)?;
         }
         "kb-effects" => {
             for (i, f) in talitha::EFFECTS.iter().enumerate() {

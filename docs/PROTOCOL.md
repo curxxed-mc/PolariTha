@@ -130,9 +130,18 @@ the data starts at byte 8. There are no acknowledgements or checksums.
 | 0x04  | 128-byte config (read `0x84`)                            | 0x04 / 0x44         |
 | 0x05  | macro data (not implemented)                             | 0x03                |
 | 0x06  | per-key colour planes, arg = group                       | 0x02                |
+| 0x08  | real-time frame, 126 × 3 bytes (G,R,B per LED), not saved | 0x88 (untested)     |
 | 0x0A  | per-effect palette table                                 | 0x09                |
 | 0x11  | factory reset (1 byte)                                   | 0x06                |
 
 The config, palette, colour planes and key matrix have the same layout as over
 the receiver. Byte `0x0E` of the config reads `00` over the cable and `01` over
 the receiver; PolariTha doesn't use it.
+
+The real-time frame (vendor music/screen sync) shows immediately and is not
+stored; the keyboard returns to its own effect when frames stop. Unlike the
+colour planes it is interleaved, three bytes per LED index. A key sent as
+`00 00 00` shows the underlying effect rather than black, so dark keys need the
+effect set to Off. Frames must be paced (~30 ms or more apart): sending them
+back to back made the keyboard drop off USB until it was replugged, and frames
+interleaved with a configuration read or write break that exchange.

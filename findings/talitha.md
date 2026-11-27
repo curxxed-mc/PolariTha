@@ -165,6 +165,29 @@ interface 1, as feature report 6 (519 bytes plus the ID). Results:
 - **Writes.** Changing brightness 3 → 4, reading it back and restoring 3 all
   worked. **Verified**
 
+## Real-time lighting
+
+The vendor's music thread (`FUN_004393b0`) fills a 126 × 3 byte buffer, one
+colour per key at the key's LED index in `RGBIndex` order, and sends it through
+a virtual call that lands in `FUN_00410ad0`: wired command `08` with 378 bytes.
+It is guarded by the Bluetooth flag. **Vendor code**
+
+On hardware, over the cable:
+
+- **It works.** Solid red, green and blue frames lit the whole keyboard, which
+  went back to its own effect when the frames stopped. **Verified**
+- **Black is transparent.** Keys sent as `00 00 00` showed the running effect;
+  with the effect set to Off they were dark. **Verified**
+- **Pacing.** Frames sent back to back made the keyboard drop off USB within
+  about 3 s and fail to enumerate until it was replugged. With a 33 ms pause it
+  ran at about 22 frames/s for 20 s without errors. **Verified**
+- **Sharing the device.** Frames sent while another process read or wrote the
+  config made that exchange fail ("asleep") and the keyboard reconnect three
+  times. PolariTha now takes a lock file for configuration and the stream skips
+  frames while it is held. **Verified**
+- **Light bleed.** A single lit key bleeds slightly into its neighbours through
+  the plate, so dense patterns look washed out unless dimmed. **Verified**
+
 ## Open questions
 
 - **One reconnect.** The keyboard dropped off USB and reconnected once, about a
@@ -177,6 +200,6 @@ interface 1, as feature report 6 (519 bytes plus the ID). Results:
 - **Config byte `0x0E`.** Possibly a connection-mode flag; it differs between
   cable and receiver (see above).
 - **Unexplored.** Macros, Fn-layer editing, the keyboard's sleep notifications
-  (`0x0A` packets) and music/real-time lighting (`0x88`).
+  (`0x0A` packets) and real-time lighting over the receiver (`0x88`).
 - **BLE.** BLE (`fa07`) is inferred from the vendor code and has not been seen
   on hardware.

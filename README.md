@@ -52,6 +52,8 @@ profiles to the mouse.
 - colour: a 7-slot palette per effect that you can edit, or rainbow ("colour mixing")
 - sleep timer (10/20/40/60 min, never)
 - per-key RGB painting ("Self-define" effect)
+- live lighting over the USB cable (`kb-live`): an animated rainbow wave that can
+  skip a hue range, plus fixed colours for chosen keys, streamed from the PC
 - base-layer key remapping to keys/combos, media keys, mouse buttons, or disabled
 - factory reset
 
@@ -68,13 +70,14 @@ polaritha kb-status
 polaritha kb-effects
 polaritha kb-effect 1 --brightness 4 --color ff8800
 polaritha kb-effect 3 --speed 2
+polaritha kb-live          # stream ~/.config/polaritha/live.json (cable only)
 polaritha -v …            # dump raw HID traffic
 ```
 
 ## Not ported
 
 - mouse macros, the "gun" (recoil) feature, and Office/Game button modes
-- keyboard macros, Fn-layer editing, music/screen-sync lighting, firmware update
+- keyboard macros, Fn-layer editing, music/screen-sync lighting modes, firmware update
 
 ## Connections
 
