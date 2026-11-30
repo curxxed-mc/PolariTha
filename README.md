@@ -95,14 +95,28 @@ When the keyboard is connected over Bluetooth ("Talitha BT3.0", 3554:fa08; BLE
 would be 3554:fa07), the app talks to it directly over BT. It uses the same protocol as the receiver, except that
 liveness is checked with GetPSD instead of the receiver's link query.
 
-The read path is lossy on some laptops: the keyboard sends its 10-packet config
-reply in bursts and many packets never reach the host (on the Realtek combo
-card it was tested with, most of each burst was lost). The app keeps re-requesting and merges
-packets by index, which takes 5–20 s. If a few packets still haven't arrived
+The read path is lossy: the keyboard sends its 10-packet config reply in a
+burst and only about two packets per request reach the host. The app keeps
+re-requesting and merges packets by index, which takes 5–20 s. If a few packets still haven't arrived
 at the deadline, those gaps are filled from the last complete config read from
 the keyboard (`~/.config/polaritha/talitha_config_cache.json`). Writes are
 acknowledged per packet and stay reliable; a 128-byte config write takes a few
 seconds.
+
+How well this works depends on the computer's Bluetooth adapter (details in
+[findings/talitha.md](findings/talitha.md#adapter-comparison)).
+
+> [!WARNING]
+> **Realtek Bluetooth adapters** (tested: RTL8852CE): use the USB cable or the
+> 2.4 GHz receiver instead of Bluetooth to configure the keyboard. Up close,
+> reads usually complete, but from 90 cm away the keyboard mostly stops
+> answering.
+
+- **Intel adapters** (tested: Wireless 8265): the link holds at a distance, but
+  two packets of every reply are always lost. Do one read over the cable or the
+  receiver first; after that, Bluetooth reads work from the cache.
+
+Typing over Bluetooth works fine with both; this only affects configuration.
 
 ## Notes
 

@@ -139,8 +139,41 @@ What we found on hardware:
   all 10 packets of a config write were acknowledged on the first try.
   **Verified**
 
-The adapter used for testing was a Realtek combo card, which is a plausible
-cause of the losses. A different Bluetooth adapter may behave better.
+### Adapter comparison
+
+The keyboard was tested against two adapters, both on Ubuntu 26.04 (kernel 7.0,
+BlueZ 5.85): a Realtek RTL8852CE combo card (Bluetooth `0bda:5852`) in a
+desktop-replacement laptop, and an Intel Wireless 8265 (Bluetooth `8087:0a2b`)
+in a ThinkPad X1 Carbon Gen 5. Each round was five cold config reads (cache
+deleted first, `polaritha -v kb-status`, 20 s limit), with the keyboard either
+next to the computer or on a chair further away: 90 cm from the Realtek
+machine and 1 m from the Intel one. The Intel runs were driven over SSH
+(`curxxed@curxxed-x1carbon`). **Verified**
+
+| | Realtek, close | Intel, close | Realtek, 90 cm | Intel, 1 m |
+|---|---|---|---|---|
+| Keyboard answered | 5/5 | 4/5 | 1/5 | 5/5 |
+| Packets per request | 1.9-2.6 | 2.2-2.5 | 2.6 | 2.2-2.5 |
+| Complete reads | 4/5 (11-20 s) | 0/4 | 0/5 | 0/5 |
+| Packets never received | none (one run missed one) | always 1, usually 2 | 3 and 8 | always 1, usually 2 |
+
+- **Neither adapter receives the whole burst.** About two of the ten reply
+  packets arrive per request on both. A `btmon` capture on the Intel machine
+  showed exactly as many reply packets at the HCI as the app received (48 and
+  48), so the host stack loses nothing; the packets are missing before they
+  reach the HCI. **Verified**
+- **Realtek: poor range.** Close by, it receives every packet position and
+  usually completes a read. From 90 cm the keyboard mostly stopped
+  answering at all: four of five runs failed the GetPSD liveness check.
+  **Verified**
+- **Intel: good range, but packets 1 and 2 are lost.** Its results were the
+  same close and far, but in nine of nine runs packet 1 never arrived, and
+  packet 2 almost never. Those are the packets sent right after packet 0, so
+  the controller seems to miss packets that follow too closely. Cold reads
+  can't complete; after one complete read over the cable or receiver, the
+  cache fills those two packets and Bluetooth reads work. **Verified**
+
+Typing is unaffected on both: key reports are single packets. **Verified**
 
 ## USB cable
 
