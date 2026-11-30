@@ -152,10 +152,14 @@ machine and 1 m from the Intel one. The Intel runs were driven over SSH
 
 | | Realtek, close | Intel, close | Realtek, 90 cm | Intel, 1 m |
 |---|---|---|---|---|
-| Keyboard answered | 5/5 | 4/5 | 1/5 | 5/5 |
+| Keyboard answered | 5/5 | 5/5\* | 1/5 | 5/5 |
 | Packets per request | 1.9-2.6 | 2.2-2.5 | 2.6 | 2.2-2.5 |
 | Complete reads | 4/5 (11-20 s) | 0/4 | 0/5 | 0/5 |
 | Packets never received | none (one run missed one) | always 1, usually 2 | 3 and 8 | always 1, usually 2 |
+
+\* In run 1 of the close Intel round the keyboard hadn't connected over Bluetooth
+yet, so that run produced no data; the other four all answered. The "Complete
+reads" figure counts those four.
 
 - **Neither adapter receives the whole burst.** About two of the ten reply
   packets arrive per request on both. A `btmon` capture on the Intel machine
